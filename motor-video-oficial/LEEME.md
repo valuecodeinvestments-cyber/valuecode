@@ -12,6 +12,7 @@ Código con el que se armó el primer video (vertical 1080×1920, 30 fps, 2:57).
 | `cri.js`, `crit.js` | Formas fluidas de colores (bucles de 8 segundos) |
 | `limpiar_voz.py` | Elige las tomas buenas y calcula los tiempos de cada palabra |
 | `voz_natural.py`, `voz_color.py` | Voz final: conserva respiraciones, sin reducción de ruido ni estiramiento espectral |
+| `parche_metales.py` | Reordena la frase del cobre (2:15 a 2:24) con la voz original |
 | `mezcla_final.py` | Mezcla de voz, música y efectos a −13 LUFS (`mix2.py` es la primera versión) |
 | `data.json` | Series de datos usadas en los gráficos |
 
