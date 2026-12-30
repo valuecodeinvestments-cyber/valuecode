@@ -3,7 +3,7 @@ from scipy.signal import butter,sosfilt,sosfiltfilt,fftconvolve
 sr=48000;DUR=177.3;N=int(DUR*sr);S='/tmp/claude-0/s/284435479202/scratchpad/'
 def ld(f,ch,af='anull'):return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f,'-af',af,'-ac',str(ch),'-ar',str(sr),'-f','f32le','-'],capture_output=True).stdout,np.float32).reshape(-1,ch).astype(np.float64)
 T=json.load(open('T.json'));U=json.load(open('U.json'));Z=json.load(open('cuts.json'));w=lambda i:T[i]-.05
-v=ld(S+'s5/voz.wav',1)[:,0];v=np.pad(v,(0,max(0,N-len(v))))[:N]
+v=ld(S+'s7/voz_natural.wav',1)[:,0];v=np.pad(v,(0,max(0,N-len(v))))[:N]
 m=ld('/home/user/valuecode/ES_Catapult - _91nova.mp3',2);bar=60/139*4
 # montaje de la canción: (inicio video, inicio canción, fin video)
 a1=9.60+18*bar;a2=a1+11*bar;H=T[190]-.03;D2=170.80
@@ -104,18 +104,19 @@ for i,q in enumerate((w(481),w(483),w(486),w(487)+.15)):put(pop(520+90*i),q+.03,
 put(whoosh(.5),w(497)-.2,.12);put(thud(110,.5),w(501),.22);put(thud(110,.5),w(504),.22);put(boom(1.6),D2,B*.9);put(riser(1.4),D2-1.42,.13)
 put(boom(1.8),w(513),B*.8)
 for i,f0 in enumerate((784,1046,1318,1568)):put(bell(f0),w(513)+.05+i*.09,.075)
-np.stack([v,v],1).astype(np.float32).tofile('v.f32')
-vc=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-f','f32le','-ar','48000','-ac','2','-i','v.f32','-af','equalizer=f=3200:t=q:w=1:g=1.5,acompressor=threshold=-20dB:ratio=2.6:attack=6:release=120:makeup=1','-f','f32le','-'],capture_output=True).stdout,np.float32).reshape(-1,2).astype(np.float64)[:N]
-ac0=act>.5;vc=vc*np.sqrt(np.mean(v[ac0]**2)/np.mean(vc[ac0,0]**2))*10**(2.2/20);v=vc[:,0];x=mu+fx+vc
-act2=act>.5;db=lambda q:20*np.log10(np.sqrt(np.mean(q**2))+1e-9)
-print('voz',db(v[act2]).round(1),'música bajo voz',db(mu[act2].mean(1)).round(1),'música sola',db(mu[~act2].mean(1)).round(1),'efectos',db(fx.mean(1)).round(1))
+act2=act>.5;rms=lambda q:20*np.log10(np.sqrt(np.mean(q**2))+1e-9)
+v=v*10**((-14.6-rms(v[act2]))/20)          # voz: referencia
+mu*=10**((-28.6-rms(mu[act2].mean(1)))/20)  # música 14 dB por debajo cuando hablas
+x=mu+fx*.9+np.stack([v,v],1)
+print('voz',rms(v[act2]).round(1),'música bajo voz',rms(mu[act2].mean(1)).round(1),'música sola',rms(mu[~act2].mean(1)).round(1),'efectos',rms(fx.mean(1)*.9).round(1))
 x.astype(np.float32).tofile('mix.f32')
 base=['ffmpeg','-v','info','-nostats','-y','-f','f32le','-ar','48000','-ac','2','-i','mix.f32','-af']
 def lufs(e):return float(re.findall(r'I:\s+(-?[\d.]+) LUFS',e)[-1])
-TG=-10.5;gn=TG-lufs(subprocess.run(base+['ebur128','-f','null','-'],capture_output=True,text=True).stderr)
-for _ in range(4):
-    ch=f'volume={gn:.2f}dB,aresample=192000,alimiter=limit=.86:attack=4:release=60:level=false,aresample=48000'
-    e=lufs(subprocess.run(base+[ch+',ebur128','-f','null','-'],capture_output=True,text=True).stderr);print('ganancia',round(gn,2),'->',e);
+TG=-13.0;gn=TG-lufs(subprocess.run(base+['ebur128','-f','null','-'],capture_output=True,text=True).stderr)
+for _ in range(3):
+    ch=f'volume={gn:.2f}dB,aresample=192000,alimiter=limit=.79:attack=6:release=90:level=false,aresample=48000'
+    e=lufs(subprocess.run(base+[ch+',ebur128','-f','null','-'],capture_output=True,text=True).stderr);print('ganancia',round(gn,2),'->',e)
     if abs(TG-e)<.12:break
-    gn+=(TG-e)*1.1
-subprocess.run(base+[ch,'-c:a','pcm_s16le','-ar','48000','mix.wav'],capture_output=True)
+    gn+=TG-e
+subprocess.run(base+[ch,'-c:a','pcm_s24le','-ar','48000','mix_natural.wav'],capture_output=True)
+a=x*10**(gn/20);print('muestras que toca el limitador %',round(100*np.mean(abs(a)>.79),4),'pico',round(20*np.log10(abs(a).max()),2))
